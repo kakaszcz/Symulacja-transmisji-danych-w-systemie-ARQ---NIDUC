@@ -1,50 +1,5 @@
-import random
-
-
-
-
-def create_frame(data): 
-    value = int.from_bytes(data, "big")
-
-
-    ones = value.bit_count()
-
-
-    if ones % 2 == 0:
-        parity_bit = 0
-    else:
-        parity_bit = 1
-
-    frame = (value<<1) | parity_bit #przesuwamy wszystkie bity o 1 miejsce w lewo i dopisujemy parity bit
-
-    return frame.to_bytes(2, "big") #zapisuje wynik jako dwa bajty, big czyli najpierw zapisujemy bajt zawierajacy najbardziej znaczace bity
-
-
-
-def bsc(frame, error_probability):
-    received = bytearray(frame)
-
-    for bit in range(9):
-        if random.random() < error_probability:
-            byte_index = len(received) - 1 - bit // 8 #w ktorym bajcie znajduje sie bit
-            bit_index = bit % 8 #pozycja bitu w tym bajcie
-
-            received[byte_index] ^= (1 << bit_index) #odwrocenie wskazanego bitu
-
-    return bytes(received)
-
-
-
-
-def check_frame(frame):
-    ones = 0
-
-    for byte in frame:
-        ones += byte.bit_count()
-
-    return ones % 2 == 0
-
-
+from bsc import bsc
+from frame import create_frame, check_frame
 
 def send(data, error_probability):
 
