@@ -1,5 +1,7 @@
-
 from frame import create_frame, read_frame
+from bsc import bsc
+
+error_probability = 0.01
 
 
 #przykładowe dane, obiekt typu bytes - 10 bajtow danych
@@ -12,33 +14,32 @@ frame = create_frame(0, data, True)
 
 print("=== NADAWCA ===")
 print("Dane:", data)
-print("Długość danych:", len(data), "B")
-print("Długość ramki:", len(frame), "B")
 print("Ramka (hex):", frame.hex())
+print("Długość ramki:", len(frame), "B")
+
+#przesylanie przez BSC
+received = bsc(frame, error_probability)
+
+print("\n=== KANAŁ BSC ===")
+print("Prawdopodobieństwo błędu:", error_probability)
+print("Odebrana ramka:", received.hex())
 
 
-#odbiorca odczytuje ramke
-number, payload, is_last = read_frame(frame) #przypisanie wynikow do zmiennych
-
-
+#odbiorca sprawdza CRC
 print("\n=== ODBIORCA ===")
-print("Numer ramki:", number)
-print("Odebrane dane:", payload)
-print("Ostatnia ramka:", is_last)
-print("Czy dane są identyczne?", data == payload)
-
-
-#test wykrywania bledu
-print("\n=== TEST BŁĘDU ===")
-
-damaged = bytearray(frame) #kopiujemy nasza ramke do nowej zmiennej
-
-#odwracamy jeden bit dla testu
-damaged[5] ^= 1
 
 try:
-    read_frame(bytes(damaged))
-    print("Nie wykryto błędu!")
+
+    number, payload, is_last = read_frame(received)
+
+    print("CRC poprawne!")
+
+    print("Numer ramki:", number)
+
+    print("Odebrane dane:", payload)
+
+    print("Ostatnia ramka:", is_last)
 
 except ValueError as error:
+
     print("Wykryto błąd:", error)
