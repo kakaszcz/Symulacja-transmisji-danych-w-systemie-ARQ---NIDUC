@@ -1,0 +1,15 @@
+Do zrobienia:
+- config.json na parametry
+- moduł do cięcia i składania plików
+- go-back-n
+- selective-repeat
+- kod hamminga
+- testy, wykresy itd
+- moduł wgrywania plików
+- moze jakies gui zeby bylo ladnie
+
+Zrobione:
+- bsc
+- stop-and-wait z "adaptacyjnym" timerem
+- frame
+- Gilbert-Elliott

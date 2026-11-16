@@ -1,63 +1,85 @@
-from bsc import bsc
 from frame import read_frame, create_frame
 
 
-def stop_and_wait(frame, error_probability, crc_type="crc16"): #domyslne crc to 16
+def stop_and_wait(
+    frame,
+    channel_fn,
+    crc_type="crc16",
+    bandwidth=1_000_000,      # przepustowość łącza [bit/s], domyślnie 1 Mb/s
+    propagation_delay=0.005,  # czas lotu sygnału w jedną stronę [s], domyślnie 5 ms
+    timeout=None,             # None = automatyczny (1.2 * RTT), można też podać własny [s]
+    max_attempts=1000,        # bezpiecznik przerywający pętlę przy ekstremalnym szumie
+    verbose=False,
+):
+    elapsed_time = 0.0  # wirtualny stoper symulacji [s]
+    _, expected_number, _, _ = read_frame(frame, crc_type)  # odczytujemy numer wysyłanej ramki
+    saved_data = None  # tu odbiorca zapisze odebrane dane przy pierwszym poprawnym odbiorze
 
-    attempts = 0
-    _, expected_number, _, _ = read_frame(frame, crc_type) #odczytanie numeru oryginalnej ramki
-    data_received = False #zapamietujemy czy odbiorca juz przyjal dane
+    # wyliczamy fizyczne czasy transmisji na podstawie parametrów łącza
+    t_frame = (len(frame) * 8) / bandwidth  # czas nadawania ramki DATA [s]
+    t_ack = (len(create_frame(0, frame_type="ACK", crc_type=crc_type)) * 8) / bandwidth  # czas nadawania ACK [s]
+    rtt = t_frame + t_ack + 2 * propagation_delay  # pełny czas obiegu (DATA + lot tam + ACK + lot z powrotem)
 
-    while True: #petla konczy sie dopiero gdzy otrzymamy ACK
+    if timeout is not None:
+        actual_timeout = timeout
+    else:
+        actual_timeout = rtt * 1.2  # timeout z 20% zapasem ponad RTT
 
-        attempts += 1
+    for attempt in range(1, max_attempts + 1):
+        if verbose:
+            print(f"\nPróba: {attempt}")
 
-        print("\nPróba:", attempts)
-
-        received = bsc(frame, error_probability) #nadawca wysyla ramke przez BSC
-
-        try: #odbiorca spodziewa sie ramki typu data i sprawdza
-            frame_type, number, payload, is_last = read_frame(received, crc_type) #wrzucamy do read_frame ramke ktora przeszla przez BSC, jesli CRC jest poprawne funkcja zwr 4 wartosci
-
-            if frame_type != "DATA":
-                raise ValueError("Odebrano niewłaściwy typ ramki")
-            if number != expected_number:
-                raise ValueError("Nieprawidłowy numer ramki")
-            if not data_received:
-                saved_number = number
-                saved_payload = payload
-                saved_is_last = is_last
-                data_received = True
-                print("Odbiorca: przyjęto dane")
-            else: print("Odbiorca: duplikat, nie zapisuję")
-            
-        #odbiorca tworzy ACK lub NACK
-            response = create_frame(number, frame_type="ACK", crc_type=crc_type)
-            print("Odbiorca: wysyłam ACK")
-
-        except ValueError:
-            response = create_frame(expected_number, frame_type="NACK", crc_type=crc_type) 
-            print("Odbiorca: wykryto błąd, wysyłam NACK")
-
-        received_response = bsc(response, error_probability) #ACK lub NACK tez przechodzi przez BSC
-        try:
-            response_type, response_number, _, _ = read_frame(received_response, crc_type)
-            if response_number != expected_number:
-                raise ValueError("Nieprawidłowy numer potwierdzenia")
-        except ValueError:
-            print("Nadawca: uszkodzone ACK/NACK - timeout")
-            print("Nadawca: retransmisja")
+        # jeśli ktoś ręcznie ustawił timeout krótszy niż RTT, zegar wybije zanim ACK fizycznie zdąży wrócić
+        if actual_timeout < rtt:
+            elapsed_time += actual_timeout
+            if verbose:
+                print(f"Nadawca: timeout ({actual_timeout*1000:.2f} ms) krótszy niż RTT ({rtt*1000:.2f} ms) - retransmisja")
             continue
 
-        if response_type == "ACK":
-            if not data_received:
-                print("Nadawca: nieoczekiwane ACK - ponawiam")
-                continue
+        # STRONA ODBIORCY
+        try:
+            # ramka przechodzi przez kanał (channel_fn), a odbiorca sprawdza CRC i nagłówek
+            frame_type, number, payload, is_last = read_frame(channel_fn(frame), crc_type)
+            if frame_type != "DATA" or number != expected_number:
+                raise ValueError
 
-            print("Nadawca: otrzymano ACK!")
-            return saved_number, saved_payload, saved_is_last, attempts
-        elif response_type == "NACK": 
-            print("Nadawca: otrzymano NACK - retransmisja")
+            # zapisujemy dane tylko raz (gdyby poprzednie ACK zginęło, kolejne przyjście tej ramki to duplikat)
+            if saved_data is None:
+                saved_data = (number, payload, is_last)
+                if verbose:
+                    print("Odbiorca: przyjęto dane")
+            elif verbose:
+                print("Odbiorca: duplikat, odrzucam dane, ale odsyłam ACK")
 
-        else:
-            print("Nadawca: otrzymano NACK - ponawiam transmisję")
+            # odbiorca generuje potwierdzenie ACK dla tej ramki
+            response = create_frame(number, frame_type="ACK", crc_type=crc_type)
+            if verbose:
+                print("Odbiorca: wysyłam ACK")
+
+        except ValueError:
+            # ramka uległa uszkodzeniu w kanale — odbiorca milczy (nie wysyła nic)
+            response = b""
+            if verbose:
+                print("Odbiorca: wykryto błąd, brak odpowiedzi")
+
+        # STRONA NADAWCY
+        try:
+            # potwierdzenie ACK również wraca przez zaszumiony kanał
+            ack_raw = channel_fn(response) if response else b""
+            resp_type, resp_number, _, _ = read_frame(ack_raw, crc_type)
+            if resp_type != "ACK" or resp_number != expected_number:
+                raise ValueError
+
+            # sukces: doliczamy czas pełnego obiegu (RTT) i zwracamy wynik
+            elapsed_time += rtt
+            if verbose:
+                print(f"Nadawca: otrzymano ACK! (+{rtt*1000:.2f} ms)")
+            return *saved_data, attempt, elapsed_time
+
+        except ValueError:
+            # brak odpowiedzi (cisza po błędzie DATA) lub uszkodzone ACK — nadawca czeka pełny czas timeoutu
+            elapsed_time += actual_timeout
+            if verbose:
+                print(f"Nadawca: brak lub błędne ACK - timeout (+{actual_timeout*1000:.2f} ms)")
+
+    raise RuntimeError(f"Przekroczono limit {max_attempts} prób dla ramki nr {expected_number}")
