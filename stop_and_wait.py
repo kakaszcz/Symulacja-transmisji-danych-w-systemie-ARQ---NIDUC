@@ -12,11 +12,11 @@ def stop_and_wait(
     verbose=False,
 ):
     elapsed_time = 0.0  # wirtualny stoper symulacji [s]
-    _, expected_number, _, _ = read_frame(frame, crc_type)  # odczytujemy numer wysyłanej ramki
+    _, expected_number, _, _ = read_frame(frame, crc_type)  # odczytujemy numer wysyłanej ramki (_ to zmienna ignorowana)
     saved_data = None  # tu odbiorca zapisze odebrane dane przy pierwszym poprawnym odbiorze
 
     # wyliczamy fizyczne czasy transmisji na podstawie parametrów łącza
-    t_frame = (len(frame) * 8) / bandwidth  # czas nadawania ramki DATA [s]
+    t_frame = (len(frame) * 8) / bandwidth  # czas nadawania ramki DATA [s] (bity/przepustowosc)
     t_ack = (len(create_frame(0, frame_type="ACK", crc_type=crc_type)) * 8) / bandwidth  # czas nadawania ACK [s]
     rtt = t_frame + t_ack + 2 * propagation_delay  # pełny czas obiegu (DATA + lot tam + ACK + lot z powrotem)
 
@@ -65,7 +65,11 @@ def stop_and_wait(
         # STRONA NADAWCY
         try:
             # potwierdzenie ACK również wraca przez zaszumiony kanał
-            ack_raw = channel_fn(response) if response else b""
+            if response:
+                ack_raw = channel_fn(response)
+            else:
+                ack_raw = b""
+
             resp_type, resp_number, _, _ = read_frame(ack_raw, crc_type)
             if resp_type != "ACK" or resp_number != expected_number:
                 raise ValueError
