@@ -25,6 +25,7 @@ class GilbertElliott:
                 #przekłamujemy bity
                 ber = self.p_good if self.state == "GOOD" else self.p_bad
                 if random.random() < ber:
-                    received[i] ^= (1 << bit)
+                    mask = 1 << bit #pomocniczy bajt ktory w miejscu bitu ktory chcemy obrocic ma 1 a reszte 0
+                    received[i] ^= mask #obracamy za pomoca XOR
 
         return bytes(received)
