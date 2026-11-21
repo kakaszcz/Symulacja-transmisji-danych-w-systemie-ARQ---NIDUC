@@ -43,7 +43,7 @@ def _crc16(data: bytes) -> int: #standard CRC-16-CCITT (wielomian 0x1021, start 
 
 
 def _crc32(data: bytes) -> int: #standard CRC-32 IEEE 802.3 (wielomian odbity 0xEDB88320)
-    #lustrzane odbicie, bo karty sieciowe wysylaja bity od najmlodszego (kod zgodny z rzeczywistoscia)
+#lustrzane odbicie, bo karty sieciowe wysylaja bity od najmlodszego (kod zgodny z rzeczywistoscia)
     crc = 0xFFFFFFFF
     for byte in data:
         crc = crc ^ byte #xor kolejnego bajtu z mlodsza czescia rejestru
@@ -58,7 +58,7 @@ def _crc32(data: bytes) -> int: #standard CRC-32 IEEE 802.3 (wielomian odbity 0x
 
 
 def _calc_crc(content: bytes, crc_type: str) -> bytes:
-    #content = naglowek+ładunek
+#content = naglowek+ładunek
     if crc_type == "crc8":
         return _crc8(content).to_bytes(1, "big")
     if crc_type == "crc16":
@@ -69,9 +69,9 @@ def _calc_crc(content: bytes, crc_type: str) -> bytes:
 
 
 def create_frame(number: int, payload: bytes = b"", frame_type: str = "DATA", is_last: bool = False, crc_type: str = "crc16") -> bytes:
-    #w nawiasie wartosci domyslne
+# w nawiasie wartosci domyslne
 
-    #ustawiamy odpowiednia flage
+#ustawiamy odpowiednia flage
     if frame_type == "DATA":
         flags = FLAG_DATA | (FLAG_LAST if is_last else 0)
     elif frame_type in ("ACK", "NACK"):
@@ -80,8 +80,8 @@ def create_frame(number: int, payload: bytes = b"", frame_type: str = "DATA", is
     else:
         raise ValueError(f"Nieznany typ ramki: {frame_type}")
 
-    #sklejamy wszystkow w ramke (numer+dlugosc+flaga + ładunek + crc)
-    content = number.to_bytes(2, "big") + len(payload).to_bytes(2, "big") + bytes([flags]) + payload
+#sklejamy wszystkow w ramke (numer+dlugosc+flaga + ładunek + crc)
+    content = number.to_bytes(2, "big") + bytes([flags]) + len(payload).to_bytes(2, "big") + payload
     return content + _calc_crc(content, crc_type)
 
 
@@ -98,33 +98,36 @@ def create_nack_frame(number: int, crc_type: str = "crc16") -> bytes:
 
 def read_frame(frame: bytes, crc_type: str = "crc16") -> tuple[str, int, bytes, bool]:
     crc_size = CRC_SIZES[crc_type]
-    #sprawdza minimalna dlugosc ramki (np dla ack naglowek+kod crc)
+#sprawdza minimalna dlugosc ramki (np dla ack naglowek+kod crc)
     if len(frame) < HEADER_SIZE + crc_size:
         raise ValueError("Ramka za krótka")
 
-    #odcinamy crc z naszej ramki i sprawdzamy czy dlugosc crc jest odpowiednia
+#odcinamy crc z naszej ramki i sprawdzamy czy dlugosc crc jest odpowiednia
     content, received_crc = frame[:-crc_size], frame[-crc_size:]
     if received_crc != _calc_crc(content, crc_type):
         raise ValueError("Błąd CRC")
 
-    #dzielimy ramke na odpowiednie czesci i pozniej sprawdzamy czy maja odpowiednia dlugosc
+#dzielimy ramke na odpowiednie czesci i pozniej sprawdzamy czy maja odpowiednia dlugosc
     number = int.from_bytes(frame[0:2], "big")
-    payload_len = int.from_bytes(frame[2:4], "big")
-    flags = frame[4]
+    flags = frame[2]
+    payload_len = int.from_bytes(frame[3:5], "big")
     payload = frame[HEADER_SIZE:-crc_size]
 
     if len(payload) != payload_len:
         raise ValueError("Zła długość ładunku")
 
     types = []
-    #sprawdzamy ktora flaga jest w ramce
-    for f, t in ((FLAG_DATA, "DATA"), (FLAG_ACK, "ACK"), (FLAG_NACK, "NACK")):
+#sprawdzamy ktora flaga jest w ramce
+    for f, t in (
+        (FLAG_DATA, "DATA"),
+        (FLAG_ACK, "ACK"),
+        (FLAG_NACK, "NACK")):
         if (flags & f) != 0:  #andem sprawdzamy czy odpowiedni bit jest 1
             types.append(t)  #jesli tak, wrzucamy go do types
 
     if len(types) != 1:
         raise ValueError("Błędne flagi ramki")
 
-    #zwracamy rozpakowaną ramke: typ, numer, ladunek, czy jest ostatnia
-    #w tej kolejnosci, bo w tej odbiornik czyta ramke
+#zwracamy rozpakowaną ramke: typ, numer, ladunek, czy jest ostatnia
+# w tej kolejnosci, bo w tej odbiornik czyta ramke
     return types[0], number, payload, bool(flags & FLAG_LAST)
