@@ -13,3 +13,9 @@ Zrobione:
 - stop-and-wait z "adaptacyjnym" timerem
 - frame
 - Gilbert-Elliott
+
+Uwagi proadzacego z zajec 18.11.2026
+- zmianic kolejosc w ramce (flagi przed dlugoscia ladunku)
+- tabele, wykresy - jak rozne ARQ wplywaja na wyjajnosc
+- wg czego zaimplementowane crc - jaki standard
+- dla CRC8 - testy (zrobic juz dluzsze ramki), zmianiac prawdopodob i prawdzac jak to wyglada - jakies wnioski, potem tak samo dla crc16
