@@ -1,11 +1,9 @@
 Do zrobienia:
 - config.json na parametry
-- moduł do cięcia i składania plików
 - go-back-n
 - selective-repeat
 - kod hamminga
 - testy, wykresy itd
-- moduł wgrywania plików
 - moze jakies gui zeby bylo ladnie
 
 Zrobione:
@@ -13,6 +11,8 @@ Zrobione:
 - stop-and-wait z "adaptacyjnym" timerem
 - frame
 - Gilbert-Elliott
+- file transmitter
+- packetizer
 
 flaga powinna byc przed numerem, znalezc jaki standard
 powyzej 100B

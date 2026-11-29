@@ -1,0 +1,117 @@
+from pathlib import Path
+from coding.frame import create_data_frame, read_frame
+from utils.packetizer import file_to_frames, frames_to_file
+
+CRC_SIZES = {"crc8": 1, "crc16": 2, "crc32": 4}
+
+
+class FileTransmitter:
+    #Zarządza wczytaniem pliku, podziałem na ramki, transmisją oraz odtworzeniem pliku.
+
+    def __init__(
+        self,
+        input_dir: str | Path = "data/input",
+        output_dir: str | Path = "data/output",
+        chunk_size: int = 1024,
+        crc_type: str = "crc16",
+    ):
+        self.input_dir = Path(input_dir)
+        self.output_dir = Path(output_dir)
+        self.chunk_size = chunk_size
+        self.crc_type = crc_type
+
+        self.input_dir.mkdir(parents=True, exist_ok=True)
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+
+    def send(self, filename: str, protocol_fn, channel_fn, verbose: bool = False) -> dict:
+        # Przesyła wskazany plik z `input_dir` i zapisuje wynik w `output_dir`.
+        input_path = self.input_dir / filename
+        output_path = self.output_dir / f"received_{input_path.name}"
+
+        if not input_path.is_file():
+            available = [f.name for f in self.input_dir.iterdir() if f.is_file()]
+            raise FileNotFoundError(
+                f"Nie znaleziono '{input_path}'. Dostępne pliki w {self.input_dir}: {available}"
+            )
+
+        # 1. Cięcie pliku na ramki
+        frames_to_send = file_to_frames(
+            input_path, chunk_size=self.chunk_size, crc_type=self.crc_type
+        )
+
+        # 2. Transmisja przez wskazany protokół ARQ i kanał
+        received_frames = []
+        total_attempts = 0
+        total_time = 0.0
+
+        for frame in frames_to_send:
+            number, payload, is_last, attempts, elapsed_time = protocol_fn(
+                frame,
+                channel_fn=channel_fn,
+                crc_type=self.crc_type,
+                verbose=verbose,
+            )
+            received_frames.append(
+                create_data_frame(number, payload, is_last=is_last, crc_type=self.crc_type)
+            )
+            total_attempts += attempts
+            total_time += elapsed_time
+
+        # 3. Odtworzenie pliku i weryfikacja integralności
+        reconstructed_data = frames_to_file(
+            received_frames, output_path, crc_type=self.crc_type
+        )
+        original_data = input_path.read_bytes()
+
+        return {
+            "input_file": str(input_path),
+            "output_file": str(output_path),
+            "size_bytes": len(original_data),
+            "frames_count": len(frames_to_send),
+            "total_attempts": total_attempts,
+            "retransmissions": total_attempts - len(frames_to_send),
+            "total_time_ms": total_time * 1000,
+            "identical": original_data == reconstructed_data,
+        }
+
+    def send_raw(self, filename: str, channel_fn) -> dict:
+        # Przesyła wskazany plik przez kanał bez retransmisji ARQ i zapisuje jako `corrupted_<plik>`.
+        input_path = self.input_dir / filename
+        output_path = self.output_dir / f"corrupted_{input_path.name}"
+
+        if not input_path.is_file():
+            available = [f.name for f in self.input_dir.iterdir() if f.is_file()]
+            raise FileNotFoundError(
+                f"Nie znaleziono '{input_path}'. Dostępne pliki w {self.input_dir}: {available}"
+            )
+
+        # 1. Cięcie pliku na ramki
+        frames_to_send = file_to_frames(
+            input_path, chunk_size=self.chunk_size, crc_type=self.crc_type
+        )
+
+        # 2. Transmisja przez kanał bez retransmisji ARQ
+        crc_len = CRC_SIZES[self.crc_type]
+        raw_payloads = []
+        damaged_count = 0
+
+        for frame in frames_to_send:
+            noisy_frame = channel_fn(frame)
+            try:
+                read_frame(noisy_frame, crc_type=self.crc_type)
+            except ValueError:
+                damaged_count += 1
+
+            raw_payloads.append(noisy_frame[5:-crc_len])
+
+        # 3. Zapisanie surowego pliku i weryfikacja integralności
+        reconstructed_data = b"".join(raw_payloads)
+        output_path.write_bytes(reconstructed_data)
+        original_data = input_path.read_bytes()
+
+        return {
+            "output_file": str(output_path),
+            "frames_count": len(frames_to_send),
+            "damaged_frames": damaged_count,
+            "identical": original_data == reconstructed_data,
+        }

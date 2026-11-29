@@ -1,16 +1,17 @@
-
 import matplotlib.pyplot as plt
 
 
 def generuj_wykresy(results):
+    # Pobieramy unikalne typy CRC i wartości BER automatycznie z wyników
+    crc_types = list(dict.fromkeys(r["crc_type"] for r in results))
+    error_probs = sorted(set(r["error_probability"] for r in results))
 
-    for crc_type in ["crc8", "crc16"]:
+    for crc_type in crc_types:
 
-        # Wykres skuteczności CRC
+        # 1. Wykres skuteczności CRC
         plt.figure()
 
-        for error_probability in [0.001, 0.01, 0.05]:
-
+        for error_probability in error_probs:
             sizes = []
             effectiveness = []
 
@@ -23,25 +24,25 @@ def generuj_wykresy(results):
                 sizes,
                 effectiveness,
                 marker="o",
-                label=f"Prawdopodobieństwo błędu: {error_probability}"
+                label=f"BER = {error_probability}"
             )
 
         plt.title(f"Skuteczność {crc_type.upper()} - kanał BSC")
         plt.xlabel("Długość danych [bajty]")
         plt.ylabel("Skuteczność wykrywania błędów [%]")
-        plt.ylim(0, 100)
+        plt.ylim(98, 100.2)  # przybliżenie górnego zakresu, żeby było widać różnice dla CRC-8
         plt.xscale("log")
+        plt.xticks(sizes, sizes)
         plt.legend()
-        plt.grid(True)
+        plt.grid(True, which="both", linestyle="--", alpha=0.6)
         plt.tight_layout()
-        plt.savefig(f"skutecznosc_{crc_type}.png")
+        plt.savefig(f"skutecznosc_{crc_type}.png", dpi=150)
         plt.close()
 
-        # Wykres liczby uszkodzonych ramek
+        # 2. Wykres liczby uszkodzonych ramek
         plt.figure()
 
-        for error_probability in [0.001, 0.01, 0.05]:
-
+        for error_probability in error_probs:
             sizes = []
             corrupted_frames = []
 
@@ -54,17 +55,18 @@ def generuj_wykresy(results):
                 sizes,
                 corrupted_frames,
                 marker="o",
-                label=f"Prawdopodobieństwo błędu: {error_probability}"
+                label=f"BER = {error_probability}"
             )
 
-        plt.title(f"Uszkodzone ramki - {crc_type.upper()} - BSC")
+        plt.title(f"Uszkodzone ramki - {crc_type.upper()} - kanał BSC")
         plt.xlabel("Długość danych [bajty]")
         plt.ylabel("Liczba uszkodzonych ramek")
         plt.xscale("log")
+        plt.xticks(sizes, sizes)
         plt.legend()
-        plt.grid(True)
+        plt.grid(True, which="both", linestyle="--", alpha=0.6)
         plt.tight_layout()
-        plt.savefig(f"uszkodzone_{crc_type}.png")
+        plt.savefig(f"uszkodzone_{crc_type}.png", dpi=150)
         plt.close()
 
     print("\nWykresy zostały zapisane do plików PNG.")
