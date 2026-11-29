@@ -14,11 +14,9 @@ Zrobione:
 - frame
 - Gilbert-Elliott
 
-dlaczego taka kolejnosc w naglowku, dlaczego flagi tam a nie na koncu
 flaga powinna byc przed numerem, znalezc jaki standard
 powyzej 100B
 crc nawet na 8B
-mozna crc jako 1 funkcje
 opisac standardy
 wpisac do sprawozdania dlaczego nie f skrotu argumenty
 
