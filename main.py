@@ -1,5 +1,7 @@
+
 from channels.bsc import bsc
 from channels.gilbert_elliott import GilbertElliott
+from channels.hamming_channel import with_hamming
 from protocols.stop_and_wait import stop_and_wait
 from utils.file_transmitter import FileTransmitter
 
@@ -10,9 +12,15 @@ if __name__ == "__main__":
     crc_type = "crc16"
     error_probability = 0.0001
 
+    # Włączanie i wyłączanie kodu Hamminga
+    use_hamming = True
+
     # Wybór kanału:
-    channel = lambda x: bsc(x, error_probability)
-    # channel = GilbertElliott(p_gb=0.01, p_bg=0.2, p_good=0.0001, p_bad=0.3)
+    raw_channel = lambda x: bsc(x, error_probability)
+    # raw_channel = GilbertElliott(p_gb=0.01, p_bg=0.2, p_good=0.0001, p_bad=0.3)
+
+    # Dodanie kodowania Hamminga do kanału
+    channel = with_hamming(raw_channel) if use_hamming else raw_channel
 
     transmitter = FileTransmitter(
         input_dir="data/input",
@@ -32,10 +40,15 @@ if __name__ == "__main__":
     # 2. Transmisja bez ARQ (popsute zdjęcie dla porównania)
     stats_raw = transmitter.send_raw(
         filename=input_file,
-        channel_fn=channel,
+        channel_fn=raw_channel,
     )
 
-    print("=== NADAWCA ===")
+    print("=== KONFIGURACJA ===")
+    print("Hamming SECDED (8,4):", use_hamming)
+    print("CRC:", crc_type)
+    print("Prawdopodobieństwo błędu:", error_probability)
+
+    print("\n=== NADAWCA ===")
     print(f"Plik wejściowy: {stats_arq['input_file']} ({stats_arq['size_bytes']} bajtów)")
     print(f"Podzielono na {stats_arq['frames_count']} ramek (po max {chunk_size} B)")
 
