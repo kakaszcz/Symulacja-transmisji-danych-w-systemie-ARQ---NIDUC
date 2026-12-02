@@ -1,18 +1,32 @@
 Do zrobienia:
 - config.json na parametry
-- go-back-n
-- selective-repeat
 - kod hamminga
 - testy, wykresy itd
-- moze jakies gui zeby bylo ladnie
 
 Zrobione:
 - bsc
-- stop-and-wait z "adaptacyjnym" timerem
+- stop-and-wait
 - frame
 - Gilbert-Elliott
 - file transmitter
 - packetizer
+- go back n
+- selective-repeat
+
+Na następne zajęcia:
+
+PROPOZYCJE TESTÓW:
+-
+
+Podpytać, jakie inne testy porobić jeszcze.
+
+Może szkic sprawozdania na następne zajęcia?
+
+
+
+
+
+===== spotkanie 2:
 
 flaga powinna byc przed numerem, znalezc jaki standard
 powyzej 100B
@@ -25,3 +39,5 @@ Uwagi proadzacego z zajec 18.11.2026
 - tabele, wykresy - jak rozne ARQ wplywaja na wyjajnosc
 - wg czego zaimplementowane crc - jaki standard
 - dla CRC8 - testy (zrobic juz dluzsze ramki), zmianiac prawdopodob i prawdzac jak to wyglada - jakies wnioski, potem tak samo dla crc16
+
+==== spotkanie 3:
