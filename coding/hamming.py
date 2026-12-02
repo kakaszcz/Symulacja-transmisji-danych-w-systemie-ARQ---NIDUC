@@ -4,9 +4,9 @@
 # Układ: P1 P2 D1 P4 D2 D3 D4 P0
 
 
-def _encode_nibble(nibble): #f pomocnicza, bierze 4 bity, oblicza P!P@P$P), tworzy 8 bitowe slowo
+def _encode_nibble(nibble): #f pomocnicza, bierze 4 bity, oblicza P1P2P4P0), tworzy 8 bitowe slowo
     # Wyciągamy cztery bity danych
-    d1 = (nibble >> 3) & 1
+    d1 = (nibble >> 3) & 1 #przesun bity o tyle pozycji i pozostaw najmlodszy
     d2 = (nibble >> 2) & 1
     d3 = (nibble >> 1) & 1
     d4 = nibble & 1
@@ -32,7 +32,7 @@ def _encode_nibble(nibble): #f pomocnicza, bierze 4 bity, oblicza P!P@P$P), twor
 def _decode_codeword(codeword): #oblicza syndrom, spr parzystosc, ewentualnie zamienia pojedynczy bit
     # Rozdzielamy bajt na osiem bitów.
     # Indeksy 1-8 odpowiadają pozycjom kodu Hamminga.
-    bits = [0] + [
+    bits = [0] + [ #zamieniamy na liste 9 elem bo pierwszy bit = 0 jest pomocniczy zeby nam sie zgadzaly numerki
         (codeword >> (8 - i)) & 1
         for i in range(1, 9)
     ]
@@ -43,7 +43,7 @@ def _decode_codeword(codeword): #oblicza syndrom, spr parzystosc, ewentualnie za
     s4 = bits[4] ^ bits[5] ^ bits[6] ^ bits[7]
 
     # Syndrom wskazuje potencjalny błędny bit
-    syndrome = s1 + 2 * s2 + 4 * s4
+    syndrome = s1 + 2 * s2 + 4 * s4 #mnozymy przez wagi binarne
 
     # Sprawdzamy parzystość całego słowa
     overall_parity = 0
@@ -56,7 +56,7 @@ def _decode_codeword(codeword): #oblicza syndrom, spr parzystosc, ewentualnie za
 
     elif syndrome != 0 and overall_parity == 1:
         # Jeden błąd na pozycji 1-7
-        bits[syndrome] ^= 1
+        bits[syndrome] ^= 1 #od razu odwracamy
 
     elif syndrome == 0 and overall_parity == 1:
         # Uszkodzony dodatkowy bit P0
@@ -75,7 +75,7 @@ def _decode_codeword(codeword): #oblicza syndrom, spr parzystosc, ewentualnie za
     d3 = bits[6]
     d4 = bits[7]
 
-    return (d1 << 3) | (d2 << 2) | (d3 << 1) | d4
+    return (d1 << 3) | (d2 << 2) | (d3 << 1) | d4 #odzyskanie 4 bitow
 
 
 def hamming_encode(data: bytes) -> bytes:

@@ -1,4 +1,4 @@
-
+import inspect
 from pathlib import Path
 from coding.frame import create_data_frame, read_frame
 from utils.packetizer import file_to_frames, frames_to_file
@@ -55,19 +55,87 @@ class FileTransmitter:
         if protocol_kwargs is None:
             protocol_kwargs = {}
 
-        for frame in frames_to_send:
-            number, payload, is_last, attempts, elapsed_time = protocol_fn(
-                frame,
-                channel_fn=channel_fn,
-                crc_type=self.crc_type,
-                verbose=verbose,
-                **protocol_kwargs,
+                # 2. Transmisja przez wskazany protokół ARQ i kanał
+        if protocol_fn.__name__ == "stop_and_wait":
+
+            for frame in frames_to_send:
+                number, payload, is_last, attempts, elapsed_time = protocol_fn(
+                    frame,
+                    channel_fn=channel_fn,
+                    crc_type=self.crc_type,
+                    verbose=verbose,
+                    **protocol_kwargs
+                )
+
+                received_frames.append(
+                    create_data_frame(
+                        number,
+                        payload,
+                        is_last=is_last,
+                        crc_type=self.crc_type
+                    )
+                )
+
+                total_attempts += attempts
+                total_time += elapsed_time
+
+        else:
+            # Protokoły okienkowe otrzymują wszystkie ramki jednocześnie.
+            available_kwargs = {
+                "channel_fn": channel_fn,
+                "crc_type": self.crc_type,
+                "verbose": verbose,
+                **protocol_kwargs
+            }
+
+            # Przekazujemy tylko argumenty obsługiwane przez dany protokół.
+            parameters = inspect.signature(protocol_fn).parameters
+            accepted_kwargs = {
+                key: value
+                for key, value in available_kwargs.items()
+                if key in parameters
+            }
+
+            received_data, total_attempts, total_time = protocol_fn(
+                frames_to_send,
+                **accepted_kwargs
             )
-            received_frames.append(
-                create_data_frame(number, payload, is_last=is_last, crc_type=self.crc_type)
-            )
-            total_attempts += attempts
-            total_time += elapsed_time
+
+            if isinstance(received_data, bytes):
+                payloads = [
+                    received_data[i:i + self.chunk_size]
+                    for i in range(0, len(received_data), self.chunk_size)
+                ]
+
+            elif all(isinstance(item, bytes) for item in received_data):
+                payloads = received_data
+
+            elif all(
+                isinstance(item, tuple) and len(item) >= 2
+                for item in received_data
+            ):
+                ordered = sorted(received_data, key=lambda item: item[0])
+                payloads = [item[1] for item in ordered]
+
+            else:
+                raise ValueError(
+                    "Nieobsługiwany format danych zwracanych przez protokół"
+                )
+
+            if len(payloads) != len(frames_to_send):
+                raise ValueError(
+                    "Nie odebrano wszystkich fragmentów pliku"
+                )
+
+            for number, payload in enumerate(payloads):
+                received_frames.append(
+                    create_data_frame(
+                        number,
+                        payload,
+                        is_last=(number == len(payloads) - 1),
+                        crc_type=self.crc_type
+                    )
+                )
 
         # 3. Odtworzenie pliku i weryfikacja integralności
         reconstructed_data = frames_to_file(
