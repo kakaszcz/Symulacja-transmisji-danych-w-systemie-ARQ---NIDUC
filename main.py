@@ -1,4 +1,4 @@
-
+import json
 from channels.bsc import bsc
 from channels.gilbert_elliott import GilbertElliott
 from channels.hamming_channel import with_hamming
@@ -7,13 +7,16 @@ from utils.file_transmitter import FileTransmitter
 
 if __name__ == "__main__":
     # Konfiguracja pliku i kanału
-    input_file = "zdjecie.jpg"
-    chunk_size = 512
-    crc_type = "crc16"
-    error_probability = 0.0001
+    with open("config.json", "r", encoding="utf-8") as file:
+        config = json.load(file)
+
+    input_file = config["input_file"]
+    chunk_size = config["chunk_size"]
+    crc_type = config["crc_type"]
+    error_probability = config["error_probability"]
 
     # Włączanie i wyłączanie kodu Hamminga
-    use_hamming = True
+    use_hamming = config["use_hamming"]
 
     # Wybór kanału:
     raw_channel = lambda x: bsc(x, error_probability)

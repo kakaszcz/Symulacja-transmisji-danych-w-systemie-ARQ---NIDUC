@@ -1,0 +1,10 @@
+
+{
+  "input_file": "zdjecie.jpg",
+  "chunk_size": 512,
+  "crc_type": "crc16",
+  "error_probability": 0.0001,
+  "use_hamming": true,
+  "channel": "bsc",
+  "protocol": "stop_and_wait"
+}
