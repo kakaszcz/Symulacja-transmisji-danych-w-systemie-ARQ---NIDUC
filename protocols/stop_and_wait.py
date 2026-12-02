@@ -1,3 +1,4 @@
+
 from coding.frame import read_frame, create_frame
 
 
@@ -10,14 +11,22 @@ def stop_and_wait(
     timeout=None,             # None = automatyczny (1.2 * RTT), można też podać własny [s]
     max_attempts=1000,        # bezpiecznik przerywający pętlę przy ekstremalnym szumie
     verbose=False,
+    wire_size_factor=1,       # 1 = bez Hamminga, 2 = Hamming SECDED (8,4)
 ):
+    if bandwidth <= 0:
+        raise ValueError("bandwidth musi być większe od zera")
+
+    if wire_size_factor < 1:
+        raise ValueError("wire_size_factor musi być >= 1")
+
     elapsed_time = 0.0  # wirtualny stoper symulacji [s]
     _, expected_number, _, _ = read_frame(frame, crc_type)  # odczytujemy numer wysyłanej ramki (_ to zmienna ignorowana)
     saved_data = None  # tu odbiorca zapisze odebrane dane przy pierwszym poprawnym odbiorze
 
     # wyliczamy fizyczne czasy transmisji na podstawie parametrów łącza
-    t_frame = (len(frame) * 8) / bandwidth  # czas nadawania ramki DATA [s] (bity/przepustowosc)
-    t_ack = (len(create_frame(0, frame_type="ACK", crc_type=crc_type)) * 8) / bandwidth  # czas nadawania ACK [s]
+    # uwzględniamy zwiększony rozmiar ramki i ACK po kodowaniu Hamminga
+    t_frame = (len(frame) * 8 * wire_size_factor) / bandwidth  # czas nadawania ramki DATA [s] (bity/przepustowosc)
+    t_ack = (len(create_frame(0, frame_type="ACK", crc_type=crc_type)) * 8 * wire_size_factor) / bandwidth  # czas nadawania ACK [s]
     rtt = t_frame + t_ack + 2 * propagation_delay  # pełny czas obiegu (DATA + lot tam + ACK + lot z powrotem)
 
     if timeout is not None:

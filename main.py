@@ -1,4 +1,6 @@
+
 import json
+
 from channels.bsc import bsc
 from channels.gilbert_elliott import GilbertElliott
 from channels.hamming_channel import with_hamming
@@ -17,6 +19,13 @@ if __name__ == "__main__":
 
     # Włączanie i wyłączanie kodu Hamminga
     use_hamming = config["use_hamming"]
+
+    # Parametry transmisji
+    bandwidth = config["bandwidth"]
+    propagation_delay = config["propagation_delay"]
+    timeout = config["timeout"]
+    max_attempts = config["max_attempts"]
+    verbose = config["verbose"]
 
     # Wybór kanału:
     raw_channel = lambda x: bsc(x, error_probability)
@@ -37,7 +46,14 @@ if __name__ == "__main__":
         filename=input_file,
         protocol_fn=stop_and_wait,
         channel_fn=channel,
-        verbose=False,
+        verbose=verbose,
+        protocol_kwargs={
+    "bandwidth": bandwidth,
+    "propagation_delay": propagation_delay,
+    "timeout": timeout,
+    "max_attempts": max_attempts,
+    "wire_size_factor": 2 if use_hamming else 1,
+},
     )
 
     # 2. Transmisja bez ARQ (popsute zdjęcie dla porównania)
@@ -50,6 +66,10 @@ if __name__ == "__main__":
     print("Hamming SECDED (8,4):", use_hamming)
     print("CRC:", crc_type)
     print("Prawdopodobieństwo błędu:", error_probability)
+    print("Przepustowość łącza:", bandwidth, "bit/s")
+    print("Opóźnienie propagacji:", propagation_delay, "s")
+    print("Timeout:", timeout)
+    print("Maksymalna liczba prób:", max_attempts)
 
     print("\n=== NADAWCA ===")
     print(f"Plik wejściowy: {stats_arq['input_file']} ({stats_arq['size_bytes']} bajtów)")

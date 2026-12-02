@@ -1,3 +1,4 @@
+
 from pathlib import Path
 from coding.frame import create_data_frame, read_frame
 from utils.packetizer import file_to_frames, frames_to_file
@@ -23,7 +24,14 @@ class FileTransmitter:
         self.input_dir.mkdir(parents=True, exist_ok=True)
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
-    def send(self, filename: str, protocol_fn, channel_fn, verbose: bool = False) -> dict:
+    def send(
+        self,
+        filename: str,
+        protocol_fn,
+        channel_fn,
+        verbose: bool = False,
+        protocol_kwargs: dict | None = None,
+    ) -> dict:
         # Przesyła wskazany plik z `input_dir` i zapisuje wynik w `output_dir`.
         input_path = self.input_dir / filename
         output_path = self.output_dir / f"received_{input_path.name}"
@@ -44,12 +52,16 @@ class FileTransmitter:
         total_attempts = 0
         total_time = 0.0
 
+        if protocol_kwargs is None:
+            protocol_kwargs = {}
+
         for frame in frames_to_send:
             number, payload, is_last, attempts, elapsed_time = protocol_fn(
                 frame,
                 channel_fn=channel_fn,
                 crc_type=self.crc_type,
                 verbose=verbose,
+                **protocol_kwargs,
             )
             received_frames.append(
                 create_data_frame(number, payload, is_last=is_last, crc_type=self.crc_type)
