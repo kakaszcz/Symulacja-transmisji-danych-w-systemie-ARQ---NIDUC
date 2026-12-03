@@ -1,5 +1,6 @@
 Do zrobienia:
 - testy, wykresy itd
+- sprawozdanie
 
 Zrobione:
 - bsc
@@ -10,19 +11,30 @@ Zrobione:
 - packetizer
 - go back n
 - selective-repeat
-- kod hamminga
 - config.json na parametry
+- kod hamminga
 
-Na następne zajęcia (3):
+Na następne zajęcia:
 
 PROPOZYCJE TESTÓW:
--
+- testy roznych crc
+- testy roznych protokolow (wydajnosc, wspolczynnik retransmisji)
+- testy kanalow i poziomow zaklocen
+- w roznych parametrach testy
+- testy przypadkow brzegowych
 
 Podpytać, jakie inne testy porobić jeszcze.
 
 Może szkic sprawozdania na następne zajęcia?
 
 
+======= spotkanie 3:
+- jakich wykresow oczekujemy, znalezc co moze byc nie tak, moze liczba prob za mala?
+- 1000 vs 2000 prob, jesli bardzo rozne wyniki to dokladamy kolejne i szukamy ustabilizowania
+- zastanowic sie czy crc-64 na pewno
+- ile ramek bylo ile razy retransmisjonowane
+- w sprawozdaniu zeby opisac dlaczego w danych typach plikow rozne rodzaje znieksztalcen
+- porownac protokoly arq, kiedy ktore lepiej dzialaja
 
 
 
