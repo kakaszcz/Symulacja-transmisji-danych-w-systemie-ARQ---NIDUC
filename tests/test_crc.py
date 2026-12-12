@@ -8,11 +8,11 @@ from channels.bsc import bsc
 CRC_TYPES = ["crc8", "crc16", "crc32"]
 DATA_SIZES = [128, 512, 1024]
 ERROR_PROBABILITIES = [0.0001, 0.001, 0.01, 0.05]
-NUMBER_OF_TESTS = 7000
+NUMBER_OF_TESTS = 80000
 
 # Parametry eksperymentu ze zwiększaniem liczby prób
-TEST_STEP = 1000
-MAX_TESTS = 10000
+TEST_STEP = 10000
+MAX_TESTS = 100000
 CONVERGENCE_DATA_SIZE = 512
 CONVERGENCE_BER = 0.001
 
@@ -98,16 +98,27 @@ def calculate_result(crc_type, data_size, error_probability,
     }
 
 
-def test_crc(crc_type, data_size, error_probability):
+def run_crc_batch(crc_type, data_size, error_probability):
+    # Jedna konfiguracja eksperymentu CRC
     counters = empty_counters()
 
     # Tworzymy dane testowe i ramkę z CRC
     data = b"A" * data_size
-    frame = create_frame(0, data, is_last=True, crc_type=crc_type)
+    frame = create_frame(
+        0,
+        data,
+        is_last=True,
+        crc_type=crc_type
+    )
 
     # Powtarzamy transmisję tej samej ramki
     for _ in range(NUMBER_OF_TESTS):
-        perform_trial(frame, crc_type, error_probability, counters)
+        perform_trial(
+            frame,
+            crc_type,
+            error_probability,
+            counters
+        )
 
     return (
         counters["correct_frames"],
@@ -125,7 +136,7 @@ def run_all_tests():
         for data_size in DATA_SIZES:
             for error_probability in ERROR_PROBABILITIES:
 
-                correct, detected_crc, detected_other, undetected = test_crc(
+                correct, detected_crc, detected_other, undetected = run_crc_batch(
                     crc_type,
                     data_size,
                     error_probability
@@ -207,16 +218,17 @@ def run_convergence_tests():
                     counters
                 )
 
-            # Zapisujemy stan po kolejnych 1000 próbach
-            result = calculate_result(
-                crc_type,
-                CONVERGENCE_DATA_SIZE,
-                CONVERGENCE_BER,
-                number_of_tests,
-                counters
+            results.append(
+                calculate_result(
+                    crc_type,
+                    CONVERGENCE_DATA_SIZE,
+                    CONVERGENCE_BER,
+                    number_of_tests,
+                    counters
+                )
             )
 
-            results.append(result)
+            result = results[-1]
 
             print(
                 f"{crc_type.upper()} | "

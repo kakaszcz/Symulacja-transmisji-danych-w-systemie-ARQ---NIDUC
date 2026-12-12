@@ -14,7 +14,7 @@ from tests.test_crc import (
 
 # Folder na wykresy
 BASE_DIR = Path(__file__).parent
-CHARTS_DIR = BASE_DIR / "charts"
+CHARTS_DIR = BASE_DIR / "charts" / "crc"
 CHARTS_DIR.mkdir(parents=True, exist_ok=True)
 
 # Style dla poszczególnych typów CRC

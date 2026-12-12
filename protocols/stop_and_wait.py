@@ -12,6 +12,7 @@ def stop_and_wait(
     max_attempts=1000,        # bezpiecznik przerywający pętlę przy ekstremalnym szumie
     verbose=False,
     wire_size_factor=1,       # 1 = bez Hamminga, 2 = Hamming SECDED (8,4)
+    stats=None,               # NOWE: opcjonalny licznik transmisji ramek
 ):
     if bandwidth <= 0:
         raise ValueError("bandwidth musi być większe od zera")
@@ -35,6 +36,12 @@ def stop_and_wait(
         actual_timeout = rtt * 1.2  # timeout z 20% zapasem ponad RTT
 
     for attempt in range(1, max_attempts + 1):
+        # NOWE: rejestrujemy każdą próbę wysłania ramki DATA
+        # Pierwsze wysłanie liczy się jako transmisja,
+        # każde następne jako retransmisja
+        if stats is not None:
+            stats.record_data_send(expected_number)
+
         if verbose:
             print(f"\nPróba: {attempt}")
 
