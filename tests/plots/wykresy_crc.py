@@ -5,7 +5,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 
-from tests.test_crc import (
+from tests.test.test_crc import (
     run_all_tests,
     run_convergence_tests,
     RANDOM_SEED,
@@ -506,6 +506,151 @@ def generuj_wykresy(results, convergence_results):
     print("- stabilizacja_crc.png")
     print("========================================")
 
+def generuj_wykres_male_ladunki(small_results):
+    if not small_results:
+        return
+
+    crc_types = list(dict.fromkeys(r["crc_type"] for r in small_results))
+    sizes = sorted(set(r["data_size"] for r in small_results))
+    ber_list = sorted(set(r["error_probability"] for r in small_results))
+
+    # Wybieramy wyższy BER (np. 0.01 lub ostatni dostępny) do słupków uszkodzeń
+    target_ber = 0.01 if 0.01 in ber_list else ber_list[-1]
+
+    fig = plt.figure(figsize=(17, 9))
+    gs = fig.add_gridspec(
+        2, 2,
+        height_ratios=[3.6, 1.9],
+        hspace=0.35,
+        wspace=0.28
+    )
+
+    ax_narzut = fig.add_subplot(gs[0, 0])
+    ax_uszkodzone = fig.add_subplot(gs[0, 1])
+    ax_tab_narzut = fig.add_subplot(gs[1, 0])
+    ax_tab_uszkodzone = fig.add_subplot(gs[1, 1])
+
+    positions = list(range(len(sizes)))
+    width = 0.24
+
+    # Lewy wykres: narzut CRC [% długości całej ramki]
+    for idx, crc_type in enumerate(crc_types):
+        vals = [
+            next(
+                r["crc_overhead_frame"]
+                for r in small_results
+                if r["crc_type"] == crc_type
+                and r["data_size"] == s
+                and r["error_probability"] == target_ber
+            )
+            for s in sizes
+        ]
+        offsets = [p + (idx - (len(crc_types) - 1) / 2) * width for p in positions]
+        ax_narzut.bar(
+            offsets,
+            vals,
+            width=width,
+            color=CRC_STYLES[crc_type]["color"],
+            label=crc_label(crc_type)
+        )
+
+    ax_narzut.set_title(f"Udział CRC w całkowitej długości ramki (BER = {target_ber})")
+    ax_narzut.set_xlabel("Długość ładunku [bajty]")
+    ax_narzut.set_ylabel("Narzut CRC / ramka [%]")
+    ax_narzut.set_xticks(positions)
+    ax_narzut.set_xticklabels([f"{s} B" for s in sizes])
+    ax_narzut.set_ylim(0, max(50, 1.15))
+    ax_narzut.grid(axis="y", linestyle="--", alpha=0.4)
+    ax_narzut.set_axisbelow(True)
+    ax_narzut.legend(fontsize=9)
+
+    # Prawy wykres: odsetek uszkodzonych ramek dla wszystkich badanych BER
+    ber_positions = list(range(len(sizes)))
+    ber_width = 0.12
+    total_bars = len(crc_types) * len(ber_list)
+
+    bar_idx = 0
+    for crc_type in crc_types:
+        for b_idx, ber in enumerate(ber_list):
+            vals = [
+                next(
+                    r["damaged_rate"]
+                    for r in small_results
+                    if r["crc_type"] == crc_type
+                    and r["data_size"] == s
+                    and r["error_probability"] == ber
+                )
+                for s in sizes
+            ]
+            shift = (bar_idx - (total_bars - 1) / 2) * ber_width
+            ax_uszkodzone.bar(
+                [p + shift for p in ber_positions],
+                vals,
+                width=ber_width,
+                color=BER_COLORS[b_idx % len(BER_COLORS)],
+                alpha=0.65 + 0.35 * (crc_types.index(crc_type) / max(1, len(crc_types) - 1)),
+                label=f"{crc_label(crc_type)}, BER={ber}"
+            )
+            bar_idx += 1
+
+    ax_uszkodzone.set_title("Odsetek ramek uszkodzonych w kanale BSC")
+    ax_uszkodzone.set_xlabel("Długość ładunku [bajty]")
+    ax_uszkodzone.set_ylabel("Uszkodzone ramki [%]")
+    ax_uszkodzone.set_xticks(ber_positions)
+    ax_uszkodzone.set_xticklabels([f"{s} B" for s in sizes])
+    ax_uszkodzone.set_ylim(0, 105)
+    ax_uszkodzone.grid(axis="y", linestyle="--", alpha=0.4)
+    ax_uszkodzone.set_axisbelow(True)
+    ax_uszkodzone.legend(fontsize=7.5, ncol=2)
+
+    # Tabela lewa: narzut CRC / ramka oraz długość ramki
+    col_labels = [f"{s} B" for s in sizes]
+    row_labels_narzut = [crc_label(c) for c in crc_types]
+    table_narzut = [
+        [
+            f"{next(r['crc_overhead_frame'] for r in small_results if r['crc_type'] == c and r['data_size'] == s and r['error_probability'] == target_ber):.2f}%"
+            for s in sizes
+        ]
+        for c in crc_types
+    ]
+    dodaj_tabele(
+        ax_tab_narzut,
+        col_labels,
+        row_labels_narzut,
+        table_narzut,
+        font_size=8.5,
+        scale_y=1.45
+    )
+
+    # Tabela prawa: odsetek uszkodzonych ramek dla wybranego BER
+    row_labels_uszk = [f"{crc_label(c)} (BER={target_ber})" for c in crc_types]
+    table_uszk = [
+        [
+            f"{next(r['damaged_rate'] for r in small_results if r['crc_type'] == c and r['data_size'] == s and r['error_probability'] == target_ber):.2f}%"
+            for s in sizes
+        ]
+        for c in crc_types
+    ]
+    dodaj_tabele(
+        ax_tab_uszkodzone,
+        col_labels,
+        row_labels_uszk,
+        table_uszk,
+        font_size=8.5,
+        scale_y=1.45
+    )
+
+    fig.suptitle(
+        "Analiza niepełnej ramki końcowej (małe ładunki: 1 B, 32 B, 100 B)",
+        fontsize=15
+    )
+    fig.subplots_adjust(top=0.90, bottom=0.06)
+    fig.savefig(
+        CHARTS_DIR / "ostatnia_ramka_crc.png",
+        dpi=150,
+        bbox_inches="tight"
+    )
+    plt.close(fig)
 
 if __name__ == "__main__":
     random.seed(RANDOM_SEED)
@@ -518,3 +663,6 @@ if __name__ == "__main__":
 
     # Generujemy wykresy i tabele z tych samych wyników
     generuj_wykresy(results, convergence_results)
+
+    #small_results = run_small_payload_tests()
+    #generuj_wykres_male_ladunki(small_results)

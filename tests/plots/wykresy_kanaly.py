@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 
 from channels.bsc import bsc
 
-from tests.test_arq import (
+from tests.test.test_arq import (
     PROTOCOLS,
     HAMMING_OPTIONS,
     NUMBER_OF_RUNS,
