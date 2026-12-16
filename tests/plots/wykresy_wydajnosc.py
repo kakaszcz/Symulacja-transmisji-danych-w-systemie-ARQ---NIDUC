@@ -6,7 +6,7 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 
-from tests.test_arq import (
+from tests.test.test_arq import (
     PROTOCOLS,
     BER_VALUES,
     NUMBER_OF_RUNS,

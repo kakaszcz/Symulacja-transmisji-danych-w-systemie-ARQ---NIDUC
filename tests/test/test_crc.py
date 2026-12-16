@@ -19,6 +19,9 @@ CONVERGENCE_BER = 0.001
 # Stałe ziarno losowania pozwala powtórzyć eksperyment
 RANDOM_SEED = 12345
 
+SMALL_DATA_SIZES = [1, 32, 100]
+SMALL_ERROR_PROBABILITIES = [0.001, 0.01]
+
 
 def empty_counters():
     return {
@@ -126,6 +129,60 @@ def run_crc_batch(crc_type, data_size, error_probability):
         counters["detected_other"],
         counters["undetected_errors"]
     )
+
+def run_small_payload_tests():
+    results = []
+
+    print("\n========================================")
+    print("TEST NIEPEŁNEJ RAMKI KOŃCOWEJ (MAŁE ŁADUNKI)")
+    print("Rozmiary danych:", SMALL_DATA_SIZES)
+    print("BER:", SMALL_ERROR_PROBABILITIES)
+    print("Liczba prób na konfigurację:", NUMBER_OF_TESTS)
+    print("========================================")
+
+    for data_size in SMALL_DATA_SIZES:
+        for error_probability in SMALL_ERROR_PROBABILITIES:
+            for crc_type in CRC_TYPES:
+                correct, detected_crc, detected_other, undetected = run_crc_batch(
+                    crc_type,
+                    data_size,
+                    error_probability
+                )
+
+                counters = {
+                    "correct_frames": correct,
+                    "detected_crc": detected_crc,
+                    "detected_other": detected_other,
+                    "undetected_errors": undetected
+                }
+
+                result = calculate_result(
+                    crc_type,
+                    data_size,
+                    error_probability,
+                    NUMBER_OF_TESTS,
+                    counters
+                )
+
+                # Dodatkowe informacje o narzucie ramki
+                crc_size = CRC_CONFIGS[crc_type][0] // 8
+                frame_size = len(create_frame(0, b"A" * data_size, is_last=True, crc_type=crc_type))
+                result["frame_size"] = frame_size
+                result["crc_overhead_frame"] = crc_size / frame_size * 100
+                result["crc_overhead_data"] = crc_size / data_size * 100
+
+                results.append(result)
+
+                print(
+                    f"Dane: {data_size:3d} B | BER: {error_probability:<6} | "
+                    f"{crc_type.upper():5s} | Ramka: {frame_size:3d} B "
+                    f"(CRC: {result['crc_overhead_frame']:5.2f}% ramki) | "
+                    f"Uszkodzone: {result['damaged_rate']:6.2f}% | "
+                    f"Niewykryte CRC: {result['crc_undetected']:3d} | "
+                    f"Skuteczność CRC: {result['crc_detection_rate']:.3f}%"
+                )
+
+    return results
 
 
 def run_all_tests():
@@ -251,3 +308,5 @@ if __name__ == "__main__":
 
     # Uruchamiamy test ze zwiększaniem liczby prób
     convergence_results = run_convergence_tests()
+
+    #small_results = run_small_payload_tests()

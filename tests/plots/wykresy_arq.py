@@ -3,7 +3,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 
-from tests.test_arq import run_arq_tests
+from tests.test.test_arq import run_arq_tests
 
 
 # Foldery na wykresy ARQ
