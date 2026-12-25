@@ -121,9 +121,30 @@ for i, ber in enumerate(BER_VALUES):
     ax.set_ylabel("Niewykryte przez CRC [%]")
 
     # Symlog pokazuje takze zera i bardzo male wartosci.
+    
+# Skala nieliniowa, ale etykiety czytelne i procentowe
     ax.set_yscale("symlog", linthresh=0.0005)
-    ax.set_ylim(-0.00006, 0.9)
+    ax.set_ylim(-0.0001, 0.65)
+
+# Zamiast 10^-3 itd. pokazujemy zwykle procenty
+    ax.set_yticks([0, 0.001, 0.01, 0.1, 0.5])
+    ax.set_yticklabels([
+        "0%",
+        "0,001%",
+        "0,01%",
+        "0,1%",
+        "0,5%",
+    ])
+
+# Usuwamy drobne oznaczenia logarytmiczne
+    ax.minorticks_off()
+
+# Widoczna linia zera
+    ax.axhline(0, color="gray", linewidth=1)
+
     ax.grid(axis="y", alpha=0.3, linestyle="--")
+    ax.set_axisbelow(True)
+
 
     tab = table_ax.table(
         cellText=rows,
